@@ -26,6 +26,16 @@ On Windows, use `py -3.12 -m venv .venv`, `.venv\Scripts\activate`, and `copy .e
 
 Open [the Gradio app](http://127.0.0.1:7860), choose order **104**, and click **Compare runs**. Read the recommendations first, then locate the relevant spans. Each result includes a full trace under its JSON accordion.
 
+## Run with a real model
+
+Set `OPENAI_API_KEY` in your local `.env` and restart the app. Choose **OpenAI · live tool calls**. The default model is `gpt-4.1-mini`, configurable with `OPENAI_MODEL`. Requests go to the OpenAI Responses API and may incur usage charges. The app sends a synthetic order request and synthetic tool results. Keep the key in your local environment.
+
+Start with **order 105** to see the retry. The model chooses when to call the tools and proposes a decision using the evidence. The injected policy timeout is reproducible. On order 104, a live model may correctly recommend denial in both profiles. Compare the actual proposal and the fixed profile's eligibility validation span.
+
+```sh
+python -m refund_agent run transient-timeout --profile fixed --model openai
+```
+
 ## How a request runs
 
 ```mermaid
@@ -40,7 +50,7 @@ flowchart LR
   F --> G
 ```
 
-The model is scripted and chooses actions from tool observations. The order and policy services are simulated. The agent returns a recommendation using synthetic data, so the failure is reproducible and the local app requires no account, model download, or API key.
+Both modes use simulated order and policy services. **Scripted classroom replay** reproduces the stale-policy mistake on order 104 and requires no key. **OpenAI live mode** records actual model decisions, latency, and token usage alongside the synthetic tool calls.
 
 - **Stage 1 — observability.** Inspect a failing run and choose vanilla local tracing, LangSmith, Langfuse, or another backend. [Stage 1 start](docs/STAGE-1-START.md) · [Stage 1 skill](skills/stage-1-observability/SKILL.md)
 - **Stage 2 — reliability.** Add a bounded retry or validate refund eligibility, then prove the change against the same fixture. [Stage 2 skill](skills/stage-2-reliability/SKILL.md)

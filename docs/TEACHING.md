@@ -12,6 +12,8 @@
 
 Run locally before class with `python3 -m unittest discover -s tests -v` and `python app.py`. Use the fixed profile as the reference or fallback during class.
 
+Use **Scripted classroom replay** for the answer key below. With **OpenAI live mode** configured, start with order #105 to demonstrate a reproducible tool timeout under real model calls. Ask students to inspect the real model proposal before comparing it to the fixed recommendation.
+
 ## Demo answer key
 
 | Scenario | Baseline | Fixed |

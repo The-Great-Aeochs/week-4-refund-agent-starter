@@ -11,6 +11,7 @@ import gradio as gr
 from dotenv import load_dotenv
 
 from refund_agent.agent import SCENARIOS, run_agent
+from refund_agent.openai_model import OpenAIModel
 
 
 ROOT = Path(__file__).resolve().parent
@@ -29,7 +30,8 @@ def describe(run):
     evaluation = "Pass" if run["evaluation"]["passed"] else "Fail"
     proposal = run["model_recommendation"] or "None"
     return (
-        f"**Execution:** {run['execution_status']}  ·  **Task outcome:** {run['task_outcome']}\n\n"
+        f"**Model:** {run['model']}  ·  **Execution:** {run['execution_status']}\n\n"
+        f"**Task outcome:** {run['task_outcome']}\n\n"
         f"**Model proposal:** {proposal}  ·  **Recommendation:** {run['recommendation']}\n\n"
         f"**Expected:** {run['evaluation']['expected']}  ·  **Evaluation:** {evaluation}\n\n"
         f"**Stop reason:** {run['stop_reason'].replace('_', ' ')}"
@@ -51,14 +53,24 @@ def trace_details(run):
     return "".join(rows)
 
 
-def compare_runs(question):
+def compare_runs(question, model_mode="scripted"):
     try:
         scenario = scenario_for_question(question)
     except ValueError as error:
         return (str(error), "", "", None, "", "", None)
 
-    baseline = run_agent(scenario, "baseline")
-    fixed = run_agent(scenario, "fixed")
+    if model_mode not in ("scripted", "openai"):
+        return ("Choose a model mode.", "", "", None, "", "", None)
+    if model_mode == "openai" and not os.getenv("OPENAI_API_KEY", "").strip():
+        return ("Set OPENAI_API_KEY in the local .env and restart the app.", "", "", None, "", "", None)
+
+    order_id = SCENARIOS[scenario].order_id
+    if model_mode == "openai":
+        baseline = run_agent(scenario, "baseline", OpenAIModel(order_id))
+        fixed = run_agent(scenario, "fixed", OpenAIModel(order_id))
+    else:
+        baseline = run_agent(scenario, "baseline")
+        fixed = run_agent(scenario, "fixed")
     return (
         f"Order #{baseline['order_id']} · {scenario.replace('-', ' ').capitalize()}",
         describe(baseline), trace_details(baseline), baseline,
@@ -91,6 +103,12 @@ def create_app():
             interactive=True,
         )
         examples.input(lambda sample: sample or "", examples, question, api_visibility="private")
+        model_mode = gr.Dropdown(
+            choices=[("OpenAI · live tool calls", "openai"), ("Scripted classroom replay", "scripted")],
+            value="openai" if os.getenv("OPENAI_API_KEY", "").strip() else "scripted",
+            label="Model",
+            interactive=True,
+        )
         result = gr.Markdown()
         outputs = [result]
         with gr.Row():
@@ -103,8 +121,9 @@ def create_app():
                     with gr.Accordion(f"{title} trace JSON", open=False):
                         trace_json = gr.JSON(label=f"{title} trace")
                     outputs.extend([summary, trace, trace_json])
-        compare.click(compare_runs, question, outputs, api_name="compare")
-        question.submit(compare_runs, question, outputs, api_visibility="private")
+        inputs = [question, model_mode]
+        compare.click(compare_runs, inputs, outputs, api_name="compare")
+        question.submit(compare_runs, inputs, outputs, api_visibility="private")
     return demo
 
 

@@ -1,3 +1,4 @@
 # Python 3.12. Install requirements.lock.txt to reproduce the verified environment.
 gradio==6.17.3
 python-dotenv==1.0.1
+openai==1.97.1

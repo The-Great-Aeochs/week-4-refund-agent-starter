@@ -1,4 +1,4 @@
-"""A bounded, tool-calling agent with a scripted classroom model."""
+"""Run a bounded, tool-calling refund agent against synthetic services."""
 
 from dataclasses import asdict, dataclass
 from time import sleep
@@ -28,6 +28,10 @@ MAX_MODEL_STEPS = 3
 BACKOFF_SECONDS = 0.025
 
 
+class ModelError(Exception):
+    """A safe stop reason for failures in the model step."""
+
+
 class MockTools:
     def __init__(self, scenario):
         self.scenario = scenario
@@ -44,7 +48,7 @@ class MockTools:
         return POLICY.copy()
 
 
-def scripted_model(observations):
+def scripted_model(observations, _trace_fields):
     """Choose an action from the observations so every class sees the same bug."""
     if "lookup_order" not in observations:
         return "lookup_order", {}
@@ -94,11 +98,13 @@ def validate_recommendation(proposal, observations, trace):
         return verified
 
 
-def run_agent(scenario_name, profile):
+def run_agent(scenario_name, profile, model=None):
     if scenario_name not in SCENARIOS or profile not in PROFILES:
         raise ValueError("Choose a valid scenario and profile.")
 
     scenario = SCENARIOS[scenario_name]
+    model_name = model.name if model is not None else "scripted-refund-v1"
+    decide = model if model is not None else scripted_model
     tools = MockTools(scenario)
     trace = Trace()
     observations = {}
@@ -108,12 +114,16 @@ def run_agent(scenario_name, profile):
     stop_reason = "finished"
     max_attempts = 2 if profile == "fixed" else 1
 
-    with trace.span("refund_agent", scenario=scenario_name, profile=profile) as root:
+    with trace.span("refund_agent", scenario=scenario_name, profile=profile, model=model_name) as root:
         try:
             for step in range(1, MAX_MODEL_STEPS + 1):
-                with trace.span("model_decision", model="scripted-refund-v1", step=step) as fields:
-                    action, details = scripted_model(observations)
+                with trace.span("model_decision", model=model_name, step=step) as fields:
+                    action, details = decide(observations, fields)
                     fields.update(action=action, **details)
+                    if action in observations:
+                        raise ModelError("repeated_tool_call")
+                    if action == "recommend" and observations.keys() != {"lookup_order", "lookup_policy"}:
+                        raise ModelError("missing_tool_evidence")
 
                 if action == "lookup_order":
                     with trace.span("lookup_order") as fields:
@@ -137,8 +147,11 @@ def run_agent(scenario_name, profile):
         except TimeoutError:
             execution_status = "failed"
             stop_reason = "policy_timeout"
+        except ModelError as error:
+            execution_status = "failed"
+            stop_reason = str(error)
 
-        passed = recommendation == scenario.expected
+        passed = recommendation == scenario.expected and stop_reason in ("finished", "policy_timeout")
         with trace.span("evaluate_recommendation") as fields:
             fields.update(expected=scenario.expected, actual=recommendation, passed=passed)
 
@@ -154,6 +167,7 @@ def run_agent(scenario_name, profile):
         "scenario": scenario_name,
         "profile": profile,
         "order_id": scenario.order_id,
+        "model": model_name,
         "execution_status": execution_status,
         "task_outcome": outcome,
         "stop_reason": stop_reason,

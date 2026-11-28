@@ -1,6 +1,6 @@
 # Verify the workshop
 
-Run `python -m unittest discover -s tests -v`, then open the Gradio app and compare the following cases.
+Run `python -m unittest discover -s tests -v`, then open the Gradio app in **Scripted classroom replay** and compare the following cases.
 
 | Sample order | Baseline | Fixed |
 | --- | --- | --- |
@@ -12,3 +12,5 @@ Run `python -m unittest discover -s tests -v`, then open the Gradio app and comp
 | 108 · At 31 days | Approve | Deny |
 
 For order 104, inspect `lookup_policy`, the last `model_decision`, and `validate_eligibility`. For orders 105 and 106, expand the trace JSON and compare the status and parent ID on each `lookup_policy` attempt. Manual review is the expected result for order 106, so evaluation passes even though execution failed.
+
+For **OpenAI live mode**, configure a key and repeat orders 104, 105, and 106. Confirm the trace shows actual model responses and token counts. Compare the recommendation with the policy evidence. The baseline proposal on order 104 can vary. The fixed profile validates it when both tools supplied evidence, retries the policy read once for order 105, and defers if both attempts time out on order 106.
