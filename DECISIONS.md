@@ -1,6 +1,6 @@
 # Learner decisions
 
-The supplied defaults are a vanilla in-memory recorder, synthetic order and policy tools, and local Qwen3-4B via Ollama. The scripted replay reproduces the same incident on every machine. OpenAI live mode is also available with a key. The baseline and fixed profiles are controls for comparison.
+The app comes with a local trace recorder and sample order and policy tools. It uses Qwen3-4B through Ollama by default. The **Offline demo** uses preset responses so you can reproduce the same failure without downloading a model.
 
 Fill in the choices after discussing them with the learner.
 

@@ -109,7 +109,7 @@ def create_app():
             choices=[
                 ("Ollama · local Qwen tool calls", "ollama"),
                 ("OpenAI · live tool calls", "openai"),
-                ("Scripted classroom replay", "scripted"),
+                ("Offline demo", "scripted"),
             ],
             value="ollama",
             label="Model",

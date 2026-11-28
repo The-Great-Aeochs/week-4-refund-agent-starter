@@ -6,7 +6,7 @@ Read [README.md](README.md), [AGENTS.md](AGENTS.md), and [DECISIONS.md](DECISION
 
 Ask the learner these questions and wait for unresolved answers:
 
-1. **Which observability tool do you want to integrate?** Choose vanilla local to build and inspect the recorder itself, LangSmith for manually traced runs in its platform, Langfuse for typed observations in its platform, or another tool the learner names. The checked-in vanilla recorder is available as a reference.
+1. **Which observability backend do you want to use?** Offer the built-in local recorder, LangSmith, Langfuse, or another tool the learner names.
 2. **Which stage and one feature should we build first?** Start with Stage 1 to instrument or improve trace inspection. Stage 2 covers the policy-lookup retry or the eligibility validation.
 
 For a hosted backend, confirm the project, endpoint or region, and approved synthetic fields before exporting. Explain the tradeoffs briefly. Record the learner's explicit decisions in [DECISIONS.md](DECISIONS.md) and reuse them later. Inspect the code, start the app, and run baseline cases while choices are pending.
@@ -19,4 +19,4 @@ Read [the Stage 1 skill](skills/stage-1-observability/SKILL.md) and reproduce [t
 
 Read [the Stage 2 skill](skills/stage-2-reliability/SKILL.md). Choose either a bounded retry for a read-only policy call or a policy-based validation of the agent's proposed decision. Demonstrate the one agreed feature before starting another.
 
-Keep the original failing baseline available. Use the fixed profile as the reference. Implement the agreed change in a learner profile or branch that allows a direct before-and-after comparison. Run the focused checks and the matching control in [VERIFICATION.md](docs/VERIFICATION.md). Show the learner the outcome and the span evidence.
+Use the **Baseline** run for the before comparison and the **Fixed** run to check the expected behavior. Keep both versions available and implement the agreed change in a separate profile or branch. Run the same sample order before and after the change. Use [VERIFICATION.md](docs/VERIFICATION.md) to choose a second case that checks for regressions. Show the learner the result and the trace span that explains it.

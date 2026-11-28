@@ -1,6 +1,6 @@
 # Verify the workshop
 
-Run `python -m unittest discover -s tests -v`, then open the Gradio app in **Scripted classroom replay** and compare the following cases.
+Run `python -m unittest discover -s tests -v`, then open Gradio, choose **Offline demo**, and compare the following cases.
 
 | Sample order | Baseline | Fixed |
 | --- | --- | --- |
@@ -15,6 +15,6 @@ For order 104, inspect `lookup_policy`, the last `model_decision`, and `validate
 
 For **Ollama · local Qwen tool calls**, pull the model and repeat orders 104, 105, and 106. Confirm the trace shows actual model responses and token counts. A `queued_tool_call` means the model requested both lookups in one response. The agent executes them in sequence. The baseline proposal on order 104 can vary. The fixed profile validates it when both tools supplied evidence, retries the policy read once for order 105, and defers if both attempts time out on order 106.
 
-The classroom model tag is `qwen3:4b-instruct-2507-q4_K_M`, manifest ID `0edcdef34593`. The comparison runs two agent profiles, so CPU-only inference can take longer than the scripted replay.
+The classroom model tag is `qwen3:4b-instruct-2507-q4_K_M`, manifest ID `0edcdef34593`. The comparison runs two agent profiles, so CPU-only inference can take longer than the offline demo.
 
 [Example trace record](trace-record.example.json) captures an actual local Qwen run for order 105. Inspect the first failed policy attempt, the successful retry, and the model's final recommendation. Gradio displays new runs in the same format under **Fixed trace JSON**.

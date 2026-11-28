@@ -1,6 +1,6 @@
 # Start with order 104
 
-Launch `python app.py`, select **Scripted classroom replay** and **Order #104 · Outside window**, and click **Compare runs**. Read the baseline before looking at the fixed panel.
+Launch `python app.py`, select **Offline demo** and **Order #104 · Outside window**, and click **Compare runs**. Read the baseline before looking at the fixed panel.
 
 1. Did execution finish? Did the recommendation pass evaluation?
 2. What order age did `lookup_order` return?
