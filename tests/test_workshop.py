@@ -1,0 +1,112 @@
+import unittest
+
+from refund_agent.agent import run_agent
+from app import compare_runs, create_app
+
+
+def named(run, name):
+    return [span for span in run["spans"] if span["name"] == name]
+
+
+class AgentScenarios(unittest.TestCase):
+    def test_completed_baseline_run_can_fail_evaluation(self):
+        run = run_agent("outside-window", "baseline")
+        self.assertEqual(run["execution_status"], "completed")
+        self.assertEqual(run["task_outcome"], "incorrect")
+        self.assertEqual(run["recommendation"], "approve")
+        self.assertEqual(run["evaluation"], {"expected": "deny", "passed": False})
+        self.assertEqual(named(run, "lookup_order")[0]["attributes"]["age_days"], 45)
+        self.assertEqual(named(run, "lookup_policy")[0]["attributes"]["window_days"], 30)
+        self.assertEqual(named(run, "model_decision")[-1]["attributes"]["window_days_used"], 60)
+        self.assertEqual(run["spans"][0]["status"], "ok")
+
+    def test_validation_corrects_the_recommendation(self):
+        run = run_agent("outside-window", "fixed")
+        self.assertEqual(run["model_recommendation"], "approve")
+        self.assertEqual(run["recommendation"], "deny")
+        self.assertEqual(run["task_outcome"], "correct")
+        self.assertTrue(run["evaluation"]["passed"])
+        self.assertTrue(named(run, "validate_eligibility")[0]["attributes"]["overrode_proposal"])
+
+    def test_eligible_order_remains_eligible(self):
+        for profile in ("baseline", "fixed"):
+            with self.subTest(profile=profile):
+                run = run_agent("eligible", profile)
+                self.assertEqual(run["recommendation"], "approve")
+                self.assertTrue(run["evaluation"]["passed"])
+
+    def test_inclusive_cutoff(self):
+        for scenario, expected in (("at-cutoff", "approve"), ("just-outside", "deny")):
+            with self.subTest(scenario=scenario):
+                self.assertEqual(run_agent(scenario, "fixed")["recommendation"], expected)
+
+    def test_transient_timeout_baseline_defers(self):
+        run = run_agent("transient-timeout", "baseline")
+        self.assertEqual(run["execution_status"], "failed")
+        self.assertEqual(run["stop_reason"], "policy_timeout")
+        self.assertEqual(run["recommendation"], "review")
+        self.assertIsNone(run["model_recommendation"])
+        self.assertFalse(run["evaluation"]["passed"])
+        self.assertEqual(len(named(run, "lookup_policy")), 1)
+        self.assertFalse(named(run, "retry_backoff"))
+
+    def test_transient_timeout_recovers_with_one_retry(self):
+        run = run_agent("transient-timeout", "fixed")
+        attempts = named(run, "lookup_policy")
+        self.assertEqual([span["status"] for span in attempts], ["error", "ok"])
+        self.assertEqual([span["attributes"]["attempt"] for span in attempts], [1, 2])
+        self.assertEqual(attempts[0]["attributes"]["error_type"], "TimeoutError")
+        self.assertEqual(len(named(run, "retry_backoff")), 1)
+        self.assertEqual(run["execution_status"], "completed")
+        self.assertEqual(run["recommendation"], "approve")
+        self.assertTrue(run["evaluation"]["passed"])
+
+    def test_persistent_timeout_stops_at_two_attempts(self):
+        run = run_agent("persistent-timeout", "fixed")
+        self.assertEqual([span["status"] for span in named(run, "lookup_policy")], ["error", "error"])
+        self.assertEqual(run["execution_status"], "failed")
+        self.assertEqual(run["stop_reason"], "policy_timeout")
+        self.assertEqual(run["task_outcome"], "deferred")
+        self.assertEqual(run["recommendation"], "review")
+        self.assertTrue(run["evaluation"]["passed"])
+        self.assertFalse(named(run, "validate_eligibility"))
+
+    def test_trace_connects_tool_attempts_to_their_parent(self):
+        run = run_agent("transient-timeout", "fixed")
+        spans = run["spans"]
+        self.assertIsNone(spans[0]["parent_id"])
+        self.assertEqual(len({span["id"] for span in spans}), len(spans))
+        self.assertNotEqual(run["trace_id"], run_agent("transient-timeout", "fixed")["trace_id"])
+        for span in spans[1:]:
+            self.assertIn(span["parent_id"], {item["id"] for item in spans})
+            self.assertGreaterEqual(span["duration_ms"], 0)
+        parent = named(run, "policy_lookup")[0]["id"]
+        self.assertTrue(all(span["parent_id"] == parent for span in named(run, "lookup_policy")))
+        self.assertEqual(named(run, "retry_backoff")[0]["parent_id"], parent)
+
+
+class GradioWorkshop(unittest.TestCase):
+    def test_app_constructs(self):
+        self.assertEqual(create_app().title, "Refund Agent Workshop")
+
+    def test_compare_callback_exposes_both_recommendations(self):
+        heading, before_summary, before_spans, before, after_summary, after_spans, after = compare_runs(
+            "Can I get a refund for order 104?"
+        )
+        self.assertIn("Order #104", heading)
+        self.assertIn("Evaluation:** Fail", before_summary)
+        self.assertIn("Evaluation:** Pass", after_summary)
+        self.assertEqual((before["recommendation"], after["recommendation"]), ("approve", "deny"))
+        self.assertIn("validate_eligibility", after_spans)
+        self.assertNotIn("validate_eligibility", before_spans)
+
+    def test_invalid_request_clears_previous_comparison(self):
+        for question in ("", "Order 999", "Compare orders 104 and 105"):
+            with self.subTest(question=question):
+                message, *outputs = compare_runs(question)
+                self.assertIn("Enter one sample order number", message)
+                self.assertEqual(outputs, ["", "", None, "", "", None])
+
+
+if __name__ == "__main__":
+    unittest.main()
