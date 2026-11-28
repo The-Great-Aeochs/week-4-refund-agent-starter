@@ -1,10 +1,10 @@
-# Start with order 104
+# Start with order 105
 
-Launch `python app.py`, select **Offline demo** and **Order #104 · Outside window**, and click **Compare runs**. Read the baseline before looking at the fixed panel.
+Start Ollama and launch `python app.py`. Keep **Ollama · local Qwen tool calls** selected and click **Compare runs** for **Order #105 · Transient timeout**.
 
-1. Did execution finish? Did the recommendation pass evaluation?
-2. What order age did `lookup_order` return?
-3. What window did `lookup_policy` return, and what value did the final `model_decision` use?
-4. Where would you put the eligibility validation? What should the trace show when it overrides the proposal?
+1. Which model action led to the policy lookup?
+2. What error appears on the first lookup attempt? What did the baseline do next?
+3. In the fixed run, find the retry delay and the second attempt. What policy data did Qwen receive after the retry?
+4. Find Qwen's recommendation and the eligibility check. How do the trace and evaluation explain the difference between the two runs?
 
-For a text-only reproduction, run `python -m refund_agent run outside-window --profile baseline`. The CLI prints the same fields the Gradio trace panel uses. You can also inspect the [recorded baseline trace](recorded-policy-failure.json).
+To inspect the same fields in the terminal, run `python -m refund_agent run transient-timeout --profile fixed`. The [recorded Qwen trace](trace-record.example.json) shows what a successful retry looks like.

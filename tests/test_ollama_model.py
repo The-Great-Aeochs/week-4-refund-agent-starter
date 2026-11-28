@@ -53,7 +53,7 @@ class OllamaIntegration(unittest.TestCase):
         self.assertTrue(decisions[1]["queued_tool_call"])
         self.assertEqual(decisions[2]["input_tokens"], 150)
 
-    def test_missing_model_reports_failure_without_scripted_fallback(self):
+    def test_missing_model_reports_failure(self):
         def respond(request):
             return httpx.Response(404, json={"error": "model not found"})
 

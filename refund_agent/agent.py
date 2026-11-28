@@ -48,25 +48,6 @@ class MockTools:
         return POLICY.copy()
 
 
-def scripted_model(observations, _trace_fields):
-    """Choose an action from the observations so every class sees the same bug."""
-    if "lookup_order" not in observations:
-        return "lookup_order", {}
-    if "lookup_policy" not in observations:
-        return "lookup_policy", {}
-
-    order = observations["lookup_order"]
-    policy = observations["lookup_policy"]
-    # Deliberate bug: the model remembers a stale 60-day rule.
-    window_days_used = 60
-    proposed = "approve" if order["age_days"] <= window_days_used else "deny"
-    return "recommend", {
-        "recommendation": proposed,
-        "window_days_used": window_days_used,
-        "policy_version_seen": policy["version"],
-    }
-
-
 def lookup_policy(tools, trace, max_attempts):
     with trace.span("policy_lookup", max_attempts=max_attempts):
         for attempt in range(1, max_attempts + 1):
@@ -98,13 +79,12 @@ def validate_recommendation(proposal, observations, trace):
         return verified
 
 
-def run_agent(scenario_name, profile, model=None):
+def run_agent(scenario_name, profile, model):
     if scenario_name not in SCENARIOS or profile not in PROFILES:
         raise ValueError("Choose a valid scenario and profile.")
 
     scenario = SCENARIOS[scenario_name]
-    model_name = model.name if model is not None else "scripted-refund-v1"
-    decide = model if model is not None else scripted_model
+    model_name = model.name
     tools = MockTools(scenario)
     trace = Trace()
     observations = {}
@@ -118,7 +98,7 @@ def run_agent(scenario_name, profile, model=None):
         try:
             for step in range(1, MAX_MODEL_STEPS + 1):
                 with trace.span("model_decision", model=model_name, step=step) as fields:
-                    action, details = decide(observations, fields)
+                    action, details = model(observations, fields)
                     fields.update(action=action, **details)
                     if action in observations:
                         raise ModelError("repeated_tool_call")

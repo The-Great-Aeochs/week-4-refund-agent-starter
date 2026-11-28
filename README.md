@@ -45,10 +45,6 @@ Qwen calls the lookup tools natively. Once both results are available, Ollama co
 python -m refund_agent run transient-timeout --profile fixed --model ollama
 ```
 
-## Try the offline demo
-
-Run `python app.py` and choose **Offline demo** in the **Model** menu. It uses preset model responses and needs no model download or API key. On **order 104**, the baseline uses an outdated refund window and recommends approval. The fixed version checks the current policy and recommends denial. When you run Qwen on the same order, it may recommend denial in both versions.
-
 ## Use OpenAI as the model
 
 Set `OPENAI_API_KEY` in your local `.env`, restart the app, and select **OpenAI · live tool calls**. You can set the model with `OPENAI_MODEL`. API requests may incur usage charges.
@@ -80,8 +76,8 @@ The app includes local tracing and a **Fixed** version you can use to check your
 
 ```sh
 python -m unittest discover -s tests -v
-python -m refund_agent run outside-window --profile baseline
-python -m refund_agent run outside-window --profile fixed
+python -m refund_agent run transient-timeout --profile baseline
+python -m refund_agent run transient-timeout --profile fixed
 ```
 
 [Verification cases](docs/VERIFICATION.md) · [Instructor plan](docs/TEACHING.md) · [Decision log](DECISIONS.md)

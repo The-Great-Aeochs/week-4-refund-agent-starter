@@ -13,7 +13,7 @@ For a hosted backend, confirm the project, endpoint or region, and approved synt
 
 ## Stage 1 — observe and diagnose
 
-Read [the Stage 1 skill](skills/stage-1-observability/SKILL.md) and reproduce [the first incident](docs/STAGE-1-START.md). Agree on one trace improvement and demonstrate it with order 104 through the same Gradio app.
+Read [the Stage 1 skill](skills/stage-1-observability/SKILL.md) and reproduce [the policy timeout on order 105](docs/STAGE-1-START.md). Agree on one trace improvement and demonstrate it with the same order in Gradio.
 
 ## Stage 2 — improve reliability
 

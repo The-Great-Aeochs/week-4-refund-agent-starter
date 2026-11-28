@@ -55,21 +55,21 @@ def trace_details(run):
     return "".join(rows)
 
 
-def compare_runs(question, model_mode="scripted"):
+def compare_runs(question, model_mode="ollama"):
     try:
         scenario = scenario_for_question(question)
     except ValueError as error:
         return (str(error), "", "", None, "", "", None)
 
-    if model_mode not in ("scripted", *MODELS):
+    model_class = MODELS.get(model_mode)
+    if model_class is None:
         return ("Choose a model mode.", "", "", None, "", "", None)
     if model_mode == "openai" and not os.getenv("OPENAI_API_KEY", "").strip():
         return ("Set OPENAI_API_KEY in the local .env and restart the app.", "", "", None, "", "", None)
 
     order_id = SCENARIOS[scenario].order_id
-    model_class = MODELS.get(model_mode)
-    baseline = run_agent(scenario, "baseline", model_class(order_id) if model_class else None)
-    fixed = run_agent(scenario, "fixed", model_class(order_id) if model_class else None)
+    baseline = run_agent(scenario, "baseline", model_class(order_id))
+    fixed = run_agent(scenario, "fixed", model_class(order_id))
     heading = f"Order #{order_id} · {scenario.replace('-', ' ').capitalize()}"
     if baseline["stop_reason"] in ("ollama_unavailable", "ollama_model_missing"):
         heading += " — start Ollama and check that the configured model is installed."
@@ -85,7 +85,7 @@ def create_app():
         gr.Markdown("# Refund Agent Workshop")
         with gr.Row():
             question = gr.Textbox(
-                value="Can I get a refund for order 104?",
+                value="Can I get a refund for order 105?",
                 label="Refund request",
                 placeholder="Enter a question about a sample order",
                 scale=4,
@@ -109,7 +109,6 @@ def create_app():
             choices=[
                 ("Ollama · local Qwen tool calls", "ollama"),
                 ("OpenAI · live tool calls", "openai"),
-                ("Offline demo", "scripted"),
             ],
             value="ollama",
             label="Model",
