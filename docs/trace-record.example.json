@@ -1,0 +1,177 @@
+{
+  "trace_id": "dc1c3a044eec4e4a9493058e66884bed",
+  "scenario": "transient-timeout",
+  "profile": "fixed",
+  "order_id": 105,
+  "model": "qwen3:4b-instruct-2507-q4_K_M",
+  "execution_status": "completed",
+  "task_outcome": "correct",
+  "stop_reason": "finished",
+  "model_recommendation": "approve",
+  "recommendation": "approve",
+  "evaluation": {
+    "expected": "approve",
+    "passed": true
+  },
+  "spans": [
+    {
+      "id": "e4d582d1df174d2b",
+      "parent_id": null,
+      "name": "refund_agent",
+      "start_ms": 0.0,
+      "duration_ms": 51157.46,
+      "status": "ok",
+      "attributes": {
+        "scenario": "transient-timeout",
+        "profile": "fixed",
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "execution_status": "completed",
+        "stop_reason": "finished",
+        "evaluation_passed": true
+      }
+    },
+    {
+      "id": "f176c34ccdf74dfd",
+      "parent_id": "e4d582d1df174d2b",
+      "name": "model_decision",
+      "start_ms": 0.02,
+      "duration_ms": 11669.55,
+      "status": "ok",
+      "attributes": {
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "step": 1,
+        "response_model": "qwen3:4b-instruct-2507-q4_K_M",
+        "input_tokens": 227,
+        "output_tokens": 46,
+        "done_reason": "stop",
+        "tool_calls": [
+          "lookup_order",
+          "lookup_policy"
+        ],
+        "action": "lookup_order",
+        "order_id": "105"
+      }
+    },
+    {
+      "id": "29346dd84e2f45d0",
+      "parent_id": "e4d582d1df174d2b",
+      "name": "lookup_order",
+      "start_ms": 11669.58,
+      "duration_ms": 20.28,
+      "status": "ok",
+      "attributes": {
+        "order_id": 105,
+        "age_days": 10
+      }
+    },
+    {
+      "id": "9c0c2bc3f6ec4d3a",
+      "parent_id": "e4d582d1df174d2b",
+      "name": "model_decision",
+      "start_ms": 11689.88,
+      "duration_ms": 0.02,
+      "status": "ok",
+      "attributes": {
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "step": 2,
+        "queued_tool_call": true,
+        "action": "lookup_policy",
+        "order_id": "105"
+      }
+    },
+    {
+      "id": "acf6da111fdf47a6",
+      "parent_id": "e4d582d1df174d2b",
+      "name": "policy_lookup",
+      "start_ms": 11689.91,
+      "duration_ms": 95.96,
+      "status": "ok",
+      "attributes": {
+        "max_attempts": 2
+      }
+    },
+    {
+      "id": "dc61ce2717d84d38",
+      "parent_id": "acf6da111fdf47a6",
+      "name": "lookup_policy",
+      "start_ms": 11689.92,
+      "duration_ms": 35.03,
+      "status": "error",
+      "attributes": {
+        "attempt": 1,
+        "error_type": "TimeoutError"
+      }
+    },
+    {
+      "id": "6a84bcd058ff491e",
+      "parent_id": "acf6da111fdf47a6",
+      "name": "retry_backoff",
+      "start_ms": 11724.96,
+      "duration_ms": 25.82,
+      "status": "ok",
+      "attributes": {
+        "next_attempt": 2
+      }
+    },
+    {
+      "id": "8c8815c9def94209",
+      "parent_id": "acf6da111fdf47a6",
+      "name": "lookup_policy",
+      "start_ms": 11750.8,
+      "duration_ms": 35.05,
+      "status": "ok",
+      "attributes": {
+        "attempt": 2,
+        "version": "refund-policy-v1",
+        "window_days": 30
+      }
+    },
+    {
+      "id": "acb820367dc34e18",
+      "parent_id": "e4d582d1df174d2b",
+      "name": "model_decision",
+      "start_ms": 11785.87,
+      "duration_ms": 39371.53,
+      "status": "ok",
+      "attributes": {
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "step": 3,
+        "response_model": "qwen3:4b-instruct-2507-q4_K_M",
+        "input_tokens": 176,
+        "output_tokens": 8,
+        "done_reason": "stop",
+        "action": "recommend",
+        "recommendation": "approve"
+      }
+    },
+    {
+      "id": "e3d3a367d2c64f69",
+      "parent_id": "e4d582d1df174d2b",
+      "name": "validate_eligibility",
+      "start_ms": 51157.42,
+      "duration_ms": 0.03,
+      "status": "ok",
+      "attributes": {
+        "policy_version": "refund-policy-v1",
+        "proposed": "approve",
+        "verified": "approve",
+        "age_days": 10,
+        "window_days": 30,
+        "overrode_proposal": false
+      }
+    },
+    {
+      "id": "275a6450291e4dfe",
+      "parent_id": "e4d582d1df174d2b",
+      "name": "evaluate_recommendation",
+      "start_ms": 51157.45,
+      "duration_ms": 0.01,
+      "status": "ok",
+      "attributes": {
+        "expected": "approve",
+        "actual": "approve",
+        "passed": true
+      }
+    }
+  ]
+}
