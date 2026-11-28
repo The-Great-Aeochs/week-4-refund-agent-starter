@@ -13,4 +13,6 @@ Run `python -m unittest discover -s tests -v`, then open the Gradio app in **Scr
 
 For order 104, inspect `lookup_policy`, the last `model_decision`, and `validate_eligibility`. For orders 105 and 106, expand the trace JSON and compare the status and parent ID on each `lookup_policy` attempt. Manual review is the expected result for order 106, so evaluation passes even though execution failed.
 
-For **OpenAI live mode**, configure a key and repeat orders 104, 105, and 106. Confirm the trace shows actual model responses and token counts. Compare the recommendation with the policy evidence. The baseline proposal on order 104 can vary. The fixed profile validates it when both tools supplied evidence, retries the policy read once for order 105, and defers if both attempts time out on order 106.
+For **Ollama · local Qwen tool calls**, pull the model and repeat orders 104, 105, and 106. Confirm the trace shows actual model responses and token counts. A `queued_tool_call` means the model requested both lookups in one response. The agent executes them in sequence. The baseline proposal on order 104 can vary. The fixed profile validates it when both tools supplied evidence, retries the policy read once for order 105, and defers if both attempts time out on order 106.
+
+The classroom model tag is `qwen3:4b-instruct-2507-q4_K_M`, manifest ID `0edcdef34593`. The comparison runs two agent profiles, so CPU-only inference can take longer than the scripted replay.

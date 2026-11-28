@@ -2,3 +2,4 @@
 gradio==6.17.3
 python-dotenv==1.0.1
 openai==1.97.1
+httpx==0.29.0

@@ -24,17 +24,27 @@ python app.py
 
 On Windows, use `py -3.12 -m venv .venv`, `.venv\Scripts\activate`, and `copy .env.example .env`. Change `GRADIO_SERVER_PORT` in `.env` if port 7860 is occupied.
 
-Open [the Gradio app](http://127.0.0.1:7860), choose order **104**, and click **Compare runs**. Read the recommendations first, then locate the relevant spans. Each result includes a full trace under its JSON accordion.
+Open [the Gradio app](http://127.0.0.1:7860). To use it immediately without a model download, choose **Scripted classroom replay**, select order **104**, and click **Compare runs**. Each result includes a full trace under its JSON accordion.
 
-## Run with a real model
+## Run Qwen locally
 
-Set `OPENAI_API_KEY` in your local `.env` and restart the app. Choose **OpenAI · live tool calls**. The default model is `gpt-4.1-mini`, configurable with `OPENAI_MODEL`. Requests go to the OpenAI Responses API and may incur usage charges. The app sends a synthetic order request and synthetic tool results. Keep the key in your local environment.
+Install [Ollama](https://ollama.com/download) and make sure its local server is running. If your installation does not start the server automatically, run `ollama serve` in a separate terminal. Download the model once:
+
+```sh
+ollama pull qwen3:4b-instruct-2507-q4_K_M
+```
+
+Qwen3-4B is an Apache 2.0 model with native tool calling. This quantized download is about 2.5 GB. Gradio defaults to **Ollama · local Qwen tool calls**. The agent sends its synthetic order and tool results to Ollama at `127.0.0.1:11434`. After the model is installed, the lab runs locally without an API key. [Model card](https://ollama.com/library/qwen3:4b-instruct-2507-q4_K_M)
 
 Start with **order 105** to see the retry. The model chooses when to call the tools and proposes a decision using the evidence. The injected policy timeout is reproducible. On order 104, a live model may correctly recommend denial in both profiles. Compare the actual proposal and the fixed profile's eligibility validation span.
 
+Qwen calls the lookup tools natively. Once both results are available, Ollama constrains the shape of Qwen's proposed decision to a JSON object with an `approve` or `deny` value. The fixed profile independently checks that value against the real tool results. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
+
 ```sh
-python -m refund_agent run transient-timeout --profile fixed --model openai
+python -m refund_agent run transient-timeout --profile fixed --model ollama
 ```
+
+OpenAI is an optional model backend. Set `OPENAI_API_KEY` in the local `.env`, restart the app, and select **OpenAI · live tool calls**. Its model is configurable with `OPENAI_MODEL` and API requests may incur usage charges.
 
 ## How a request runs
 
@@ -50,7 +60,7 @@ flowchart LR
   F --> G
 ```
 
-Both modes use simulated order and policy services. **Scripted classroom replay** reproduces the stale-policy mistake on order 104 and requires no key. **OpenAI live mode** records actual model decisions, latency, and token usage alongside the synthetic tool calls.
+All modes use simulated order and policy services. **Scripted classroom replay** reproduces the stale-policy mistake on order 104. The live modes record actual model decisions, latency, and token usage alongside the synthetic tool calls.
 
 - **Stage 1 — observability.** Inspect a failing run and choose vanilla local tracing, LangSmith, Langfuse, or another backend. [Stage 1 start](docs/STAGE-1-START.md) · [Stage 1 skill](skills/stage-1-observability/SKILL.md)
 - **Stage 2 — reliability.** Add a bounded retry or validate refund eligibility, then prove the change against the same fixture. [Stage 2 skill](skills/stage-2-reliability/SKILL.md)

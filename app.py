@@ -11,12 +11,14 @@ import gradio as gr
 from dotenv import load_dotenv
 
 from refund_agent.agent import SCENARIOS, run_agent
+from refund_agent.ollama_model import OllamaModel
 from refund_agent.openai_model import OpenAIModel
 
 
 ROOT = Path(__file__).resolve().parent
 SCENARIOS_BY_ORDER = {str(scenario.order_id): name for name, scenario in SCENARIOS.items()}
 ORDER_NUMBER = re.compile(r"(?<!\w)(\d+)(?!\w)")
+MODELS = {"ollama": OllamaModel, "openai": OpenAIModel}
 
 
 def scenario_for_question(question):
@@ -59,20 +61,20 @@ def compare_runs(question, model_mode="scripted"):
     except ValueError as error:
         return (str(error), "", "", None, "", "", None)
 
-    if model_mode not in ("scripted", "openai"):
+    if model_mode not in ("scripted", *MODELS):
         return ("Choose a model mode.", "", "", None, "", "", None)
     if model_mode == "openai" and not os.getenv("OPENAI_API_KEY", "").strip():
         return ("Set OPENAI_API_KEY in the local .env and restart the app.", "", "", None, "", "", None)
 
     order_id = SCENARIOS[scenario].order_id
-    if model_mode == "openai":
-        baseline = run_agent(scenario, "baseline", OpenAIModel(order_id))
-        fixed = run_agent(scenario, "fixed", OpenAIModel(order_id))
-    else:
-        baseline = run_agent(scenario, "baseline")
-        fixed = run_agent(scenario, "fixed")
+    model_class = MODELS.get(model_mode)
+    baseline = run_agent(scenario, "baseline", model_class(order_id) if model_class else None)
+    fixed = run_agent(scenario, "fixed", model_class(order_id) if model_class else None)
+    heading = f"Order #{order_id} · {scenario.replace('-', ' ').capitalize()}"
+    if baseline["stop_reason"] in ("ollama_unavailable", "ollama_model_missing"):
+        heading += " — start Ollama and check that the configured model is installed."
     return (
-        f"Order #{baseline['order_id']} · {scenario.replace('-', ' ').capitalize()}",
+        heading,
         describe(baseline), trace_details(baseline), baseline,
         describe(fixed), trace_details(fixed), fixed,
     )
@@ -104,8 +106,12 @@ def create_app():
         )
         examples.input(lambda sample: sample or "", examples, question, api_visibility="private")
         model_mode = gr.Dropdown(
-            choices=[("OpenAI · live tool calls", "openai"), ("Scripted classroom replay", "scripted")],
-            value="openai" if os.getenv("OPENAI_API_KEY", "").strip() else "scripted",
+            choices=[
+                ("Ollama · local Qwen tool calls", "ollama"),
+                ("OpenAI · live tool calls", "openai"),
+                ("Scripted classroom replay", "scripted"),
+            ],
+            value="ollama",
             label="Model",
             interactive=True,
         )

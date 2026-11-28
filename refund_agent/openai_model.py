@@ -6,39 +6,11 @@ import os
 from openai import APIError, OpenAI
 
 from .agent import ModelError
+from .model_tools import FUNCTIONS, INSTRUCTIONS, validate_arguments
 
 
 DEFAULT_MODEL = "gpt-4.1-mini"
-INSTRUCTIONS = (
-    "You are a refund support agent in a classroom simulation. "
-    "Use the order and policy lookup tools before making a recommendation. "
-    "Use the age returned by lookup_order and the active window returned by lookup_policy. "
-    "An order at the cutoff is eligible. Use the recommend tool to propose approve or deny."
-)
-TOOLS = [
-    {
-        "type": "function",
-        "name": name,
-        "description": description,
-        "strict": True,
-        "parameters": {
-            "type": "object",
-            "properties": properties,
-            "required": list(properties),
-            "additionalProperties": False,
-        },
-    }
-    for name, description, properties in (
-        ("lookup_order", "Read the sample order's age.", {}),
-        ("lookup_policy", "Read the active refund policy and its version.", {}),
-        (
-            "recommend",
-            "Propose the refund decision using the order and policy observations.",
-            {"recommendation": {"type": "string", "enum": ["approve", "deny"]}},
-        ),
-    )
-]
-TOOL_NAMES = {tool["name"] for tool in TOOLS}
+TOOLS = [{"type": "function", "strict": True, **function} for function in FUNCTIONS]
 
 
 class OpenAIModel:
@@ -95,22 +67,12 @@ class OpenAIModel:
         if response.status != "completed" or len(calls) != 1:
             raise ModelError("invalid_model_response")
         call = calls[0]
-        if call.name not in TOOL_NAMES:
-            raise ModelError("invalid_model_action")
         try:
             arguments = json.loads(call.arguments)
         except (ValueError, TypeError):
             raise ModelError("invalid_model_arguments") from None
 
-        if call.name == "recommend":
-            if (
-                not isinstance(arguments, dict)
-                or arguments.keys() != {"recommendation"}
-                or arguments["recommendation"] not in ("approve", "deny")
-            ):
-                raise ModelError("invalid_model_arguments")
-        elif arguments != {}:
-            raise ModelError("invalid_model_arguments")
+        validate_arguments(call.name, arguments)
 
         self.history.append({
             "type": "function_call",
