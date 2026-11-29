@@ -5,20 +5,15 @@ import json
 import os
 import re
 from html import escape
-from pathlib import Path
 
 import gradio as gr
-from dotenv import load_dotenv
 
 from refund_agent.agent import SCENARIOS, run_agent
-from refund_agent.ollama_model import OllamaModel
-from refund_agent.openai_model import OpenAIModel
+from refund_agent.providers import MODELS, default_model_provider, load_settings
 
 
-ROOT = Path(__file__).resolve().parent
 SCENARIOS_BY_ORDER = {str(scenario.order_id): name for name, scenario in SCENARIOS.items()}
 ORDER_NUMBER = re.compile(r"(?<!\w)(\d+)(?!\w)")
-MODELS = {"ollama": OllamaModel, "openai": OpenAIModel}
 
 
 def scenario_for_question(question):
@@ -64,8 +59,10 @@ def compare_runs(question, model_mode="ollama"):
     model_class = MODELS.get(model_mode)
     if model_class is None:
         return ("Choose a model mode.", "", "", None, "", "", None)
-    if model_mode == "openai" and not os.getenv("OPENAI_API_KEY", "").strip():
-        return ("Set OPENAI_API_KEY in the local .env and restart the app.", "", "", None, "", "", None)
+    key_env = getattr(model_class, "key_env", None)
+    if key_env and not os.getenv(key_env, "").strip():
+        message = f"Set {key_env} in the local .env and restart the app."
+        return (message, "", "", None, "", "", None)
 
     order_id = SCENARIOS[scenario].order_id
     baseline = run_agent(scenario, "baseline", model_class(order_id))
@@ -109,8 +106,9 @@ def create_app():
             choices=[
                 ("Ollama · local Qwen tool calls", "ollama"),
                 ("OpenAI · live tool calls", "openai"),
+                ("OpenRouter · live tool calls", "openrouter"),
             ],
-            value="ollama",
+            value=default_model_provider(),
             label="Model",
             interactive=True,
         )
@@ -133,11 +131,15 @@ def create_app():
 
 
 def main(argv=None):
-    load_dotenv(ROOT / ".env")
+    load_settings()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=os.getenv("GRADIO_SERVER_PORT", "7860"))
     args = parser.parse_args(argv)
-    create_app().launch(server_name="127.0.0.1", server_port=args.port, share=False, ssr_mode=False)
+    try:
+        demo = create_app()
+    except ValueError as error:
+        parser.error(str(error))
+    demo.launch(server_name="127.0.0.1", server_port=args.port, share=False, ssr_mode=False)
 
 
 if __name__ == "__main__":

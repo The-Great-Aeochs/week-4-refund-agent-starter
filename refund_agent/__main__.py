@@ -4,9 +4,9 @@ import argparse
 import json
 import sys
 from importlib.metadata import PackageNotFoundError, version
-from pathlib import Path
 
 from .agent import PROFILES, SCENARIOS, run_agent
+from .providers import MODELS, default_model_provider, load_settings
 
 
 def doctor():
@@ -19,8 +19,12 @@ def doctor():
     except (ImportError, PackageNotFoundError) as error:
         print(f"App dependencies unavailable: {error}. Install requirements.txt.", file=sys.stderr)
         return 1
-    create_app()
-    print("Gradio UI loads. Run Ollama with the workshop model to use the local backend.")
+    try:
+        create_app()
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(f"Gradio UI loads. Default model provider: {default_model_provider()}.")
     return 0
 
 
@@ -30,20 +34,18 @@ def main():
     run = commands.add_parser("run", help="Print one scenario and its trace as JSON.")
     run.add_argument("scenario", choices=SCENARIOS)
     run.add_argument("--profile", choices=PROFILES, default="baseline")
-    run.add_argument("--model", choices=("ollama", "openai"), default="ollama")
+    run.add_argument("--model", choices=MODELS, help="Override MODEL_PROVIDER for this run.")
     commands.add_parser("doctor", help="Check the Python and Gradio environment.")
     serve = commands.add_parser("serve", help="Launch the Gradio UI.")
     serve.add_argument("--port", type=int)
     args = parser.parse_args()
+    load_settings()
 
     if args.command == "run":
-        from dotenv import load_dotenv
-
-        from .ollama_model import OllamaModel
-        from .openai_model import OpenAIModel
-
-        load_dotenv(Path(__file__).resolve().parents[1] / ".env")
-        model_class = OllamaModel if args.model == "ollama" else OpenAIModel
+        try:
+            model_class = MODELS[args.model or default_model_provider()]
+        except ValueError as error:
+            parser.error(str(error))
         model = model_class(SCENARIOS[args.scenario].order_id)
         result = run_agent(args.scenario, args.profile, model)
         print(json.dumps(result, indent=2))

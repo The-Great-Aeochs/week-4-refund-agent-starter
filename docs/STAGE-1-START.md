@@ -1,6 +1,6 @@
 # Start with order 105
 
-Start Ollama and launch `python app.py`. Keep **Ollama · local Qwen tool calls** selected and click **Compare runs** for **Order #105 · Transient timeout**.
+Launch `python app.py` with [local Qwen or a configured hosted model](../README.md). Select **Order #105 · Transient timeout** and click **Compare runs**.
 
 1. Which model action led to the policy lookup?
 2. What error appears on the first lookup attempt? What did the baseline do next?

@@ -100,12 +100,18 @@ class AgentScenarios(unittest.TestCase):
 
 
 class GradioWorkshop(unittest.TestCase):
+    @patch.dict("os.environ", {"MODEL_PROVIDER": ""})
     def test_app_constructs(self):
         app = create_app()
         self.assertEqual(app.title, "Refund Agent Workshop")
         model = next(c["props"] for c in app.config["components"] if c["props"].get("label") == "Model")
         self.assertEqual(model["value"], "ollama")
-        self.assertEqual([choice[1] for choice in model["choices"]], ["ollama", "openai"])
+        self.assertEqual([choice[1] for choice in model["choices"]], ["ollama", "openai", "openrouter"])
+
+    @patch.dict("os.environ", {"MODEL_PROVIDER": "openrouter"})
+    def test_configured_provider_is_selected_in_gradio(self):
+        model = next(c["props"] for c in create_app().config["components"] if c["props"].get("label") == "Model")
+        self.assertEqual(model["value"], "openrouter")
 
     @patch.dict("app.MODELS", {"ollama": ApproveModelStub})
     def test_compare_callback_exposes_both_recommendations(self):

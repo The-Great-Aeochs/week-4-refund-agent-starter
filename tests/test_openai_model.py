@@ -1,5 +1,6 @@
 import json
 import unittest
+from functools import partial
 from unittest.mock import patch
 
 import httpx
@@ -7,14 +8,19 @@ from openai import OpenAI
 
 from app import compare_runs
 from refund_agent.agent import run_agent
-from refund_agent.openai_model import OpenAIModel
+from refund_agent.openai_model import OpenAIModel, OpenRouterModel
 
 
 class ResponsesIntegration(unittest.TestCase):
-    def run_with_simulated_responses(self, scenario, profile, calls):
+    def run_with_simulated_responses(self, scenario, profile, calls, model_class=OpenAIModel):
         requests = []
 
         def respond(request):
+            if model_class is OpenRouterModel:
+                self.assertEqual(str(request.url), "https://openrouter.ai/api/v1/responses")
+                self.assertEqual(request.headers["Authorization"], "Bearer router-test-key")
+                self.assertNotIn("OpenAI-Organization", request.headers)
+                self.assertNotIn("OpenAI-Project", request.headers)
             requests.append(json.loads(request.content))
             step = len(requests) - 1
             name, arguments = calls[step]
@@ -41,12 +47,19 @@ class ResponsesIntegration(unittest.TestCase):
                 },
             })
 
-        with OpenAI(
-            api_key="test-only",
-            http_client=httpx.Client(transport=httpx.MockTransport(respond)),
-            max_retries=0,
-        ) as client:
-            result = run_agent(scenario, profile, OpenAIModel(104, client=client, model="gpt-4.1-mini"))
+        settings = {
+            "OPENAI_API_KEY": "openai-test-key",
+            "OPENAI_MODEL": "gpt-4.1-mini",
+            "OPENAI_ORG_ID": "test-organization",
+            "OPENAI_PROJECT_ID": "test-project",
+            "OPENROUTER_API_KEY": "router-test-key",
+            "OPENROUTER_MODEL": "openai/gpt-4.1-mini",
+        }
+        with httpx.Client(transport=httpx.MockTransport(respond)) as http_client:
+            with patch.dict("os.environ", settings), patch(
+                "refund_agent.openai_model.OpenAI", side_effect=partial(OpenAI, http_client=http_client)
+            ):
+                result = run_agent(scenario, profile, model_class(104))
         return result, requests
 
     def test_tool_outputs_flow_to_the_model_and_validation_can_override_it(self):
@@ -98,4 +111,22 @@ class ResponsesIntegration(unittest.TestCase):
         with patch.dict("os.environ", {"OPENAI_API_KEY": ""}):
             result = compare_runs("Can I get a refund for order 104?", "openai")
         self.assertIn("OPENAI_API_KEY", result[0])
+        self.assertIsNone(result[6])
+
+    def test_openrouter_uses_its_own_settings_and_completes_the_tool_loop(self):
+        result, requests = self.run_with_simulated_responses("outside-window", "fixed", [
+            ("lookup_order", {}),
+            ("lookup_policy", {}),
+            ("recommend", {"recommendation": "deny"}),
+        ], model_class=OpenRouterModel)
+        self.assertEqual(result["model"], "openai/gpt-4.1-mini")
+        self.assertTrue(result["evaluation"]["passed"])
+        self.assertEqual(len(requests), 3)
+        self.assertTrue(all(request["provider"]["require_parameters"] for request in requests))
+        self.assertEqual(requests[-1]["input"][-1]["type"], "function_call_output")
+
+    def test_openrouter_does_not_use_an_openai_key(self):
+        with patch.dict("os.environ", {"OPENAI_API_KEY": "openai-test-key", "OPENROUTER_API_KEY": ""}):
+            result = compare_runs("Can I get a refund for order 104?", "openrouter")
+        self.assertIn("OPENROUTER_API_KEY", result[0])
         self.assertIsNone(result[6])

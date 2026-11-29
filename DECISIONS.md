@@ -1,6 +1,6 @@
 # Learner decisions
 
-The app comes with a local trace recorder and sample order and policy tools. It uses Qwen3-4B through Ollama by default.
+The app comes with a local trace recorder and sample order and policy tools. It uses Qwen3-4B through Ollama by default. OpenAI and OpenRouter are optional choices for the model.
 
 Fill in the choices after discussing them with the learner.
 

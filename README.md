@@ -45,9 +45,29 @@ Qwen calls the lookup tools natively. Once both results are available, Ollama co
 python -m refund_agent run transient-timeout --profile fixed --model ollama
 ```
 
-## Use OpenAI as the model
+## Use OpenAI or OpenRouter
 
-Set `OPENAI_API_KEY` in your local `.env`, restart the app, and select **OpenAI · live tool calls**. You can set the model with `OPENAI_MODEL`. API requests may incur usage charges.
+To use a hosted model, add one of these sets of values to your local `.env`. Replace the placeholder with the key for that provider.
+
+**OpenAI**
+
+```dotenv
+MODEL_PROVIDER=openai
+OPENAI_API_KEY=your-openai-key
+OPENAI_MODEL=gpt-4.1-mini
+```
+
+**OpenRouter**
+
+```dotenv
+MODEL_PROVIDER=openrouter
+OPENROUTER_API_KEY=your-openrouter-key
+OPENROUTER_MODEL=openai/gpt-4.1-mini
+```
+
+Run `python app.py` after editing `.env`. The **Model** menu starts on your configured provider. You can also use `--model openai` or `--model openrouter` to override the default for a CLI run.
+
+For OpenRouter, choose a model that supports tool calling. The two hosted options send sample order requests and tool results to the selected service and may incur usage charges. Keep your key in the local `.env`. [OpenRouter model information](https://openrouter.ai/openai/gpt-4.1-mini)
 
 ## How a request runs
 
