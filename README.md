@@ -101,3 +101,7 @@ python -m refund_agent run transient-timeout --profile fixed
 ```
 
 [Verification cases](docs/VERIFICATION.md) · [Instructor plan](docs/TEACHING.md) · [Decision log](DECISIONS.md)
+
+## Homework
+
+Use the traces you collected to build a small [evaluation pipeline for the refund agent](docs/HOMEWORK.md).
